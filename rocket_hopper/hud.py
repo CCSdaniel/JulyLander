@@ -44,7 +44,7 @@ class Hud:
         y += title.get_height() + 3
 
         wind_dir = "->" if wind_speed >= 0 else "<-"
-        vx, vy = sim.vx, sim.vy
+        vy = sim.vy
         rows = [
             ("T+", "%05.1f s" % sim.flight_time if sim.launched else "--.- s", False),
             ("ALT", "%5.1f m" % sim.altitude, False),

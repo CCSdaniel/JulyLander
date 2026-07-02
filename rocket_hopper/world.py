@@ -311,8 +311,6 @@ class World:
 
     def _draw_ground(self, surf, wind_speed):
         gy = self.ground_y(1.0)
-        if gy >= self.view_h:
-            gy_clamped = self.view_h
         if gy < self.view_h:
             pygame.draw.rect(surf, SAND, (0, gy, self.view_w, self.view_h - gy))
             pygame.draw.line(surf, SAND_LIGHT, (0, gy), (self.view_w, gy))

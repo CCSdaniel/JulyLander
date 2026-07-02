@@ -4,8 +4,6 @@ Select a function, then press the desired button (or move the joystick /
 hat) to bind it.  Bindings are saved to config/controls.json.
 """
 
-import pygame
-
 from ..inputs import ACTIONS, binding_label
 
 BG = (18, 12, 34)

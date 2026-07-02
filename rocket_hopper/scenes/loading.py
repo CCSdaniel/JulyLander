@@ -9,7 +9,7 @@ import os
 import pygame
 
 from ..config import ASSETS_DIR
-from .. import audio, world
+from .. import audio
 
 BAR_BG = (30, 20, 40)
 BAR_EDGE = (240, 220, 180)
@@ -22,7 +22,8 @@ class LoadingScene:
         self.game = game
         self.done_loading = False
         self.hold_timer = 0.8
-        self.progress = 0.0
+        self.progress = 0.0        # actual work done
+        self.shown = 0.0           # displayed bar, paced for the retro feel
         self.tasks = []
         self._build_tasks()
         self.total = len(self.tasks)
@@ -65,10 +66,17 @@ class LoadingScene:
             if not self.music_started and "theme" in self.game.audio.sounds:
                 self.game.audio.play_music("theme")
                 self.music_started = True
+
+        # the displayed bar is paced so the loader is enjoyed 90s-style even
+        # when the actual work finishes quickly
+        self.shown = min(self.progress, self.shown + dt / 3.5)
+        if self.shown < 1.0:
+            # any button fast-forwards the pacing (real work is already done)
+            if inputs.any_pressed() and not self.tasks:
+                self.shown = 1.0
             return None
 
         self.done_loading = True
-        # allow skipping the final hold with any button
         if inputs.any_pressed():
             return "menu"
         self.hold_timer -= dt
@@ -90,14 +98,14 @@ class LoadingScene:
         by = ih - 26
         pygame.draw.rect(surf, BAR_BG, (bx - 2, by - 2, bar_w + 4, bar_h + 4))
         pygame.draw.rect(surf, BAR_EDGE, (bx - 2, by - 2, bar_w + 4, bar_h + 4), 1)
-        fill_w = int(bar_w * self.progress)
+        fill_w = int(bar_w * self.shown)
         if fill_w > 0:
             pygame.draw.rect(surf, BAR_FILL, (bx, by, fill_w, bar_h))
             # chunky segment lines for the retro feel
             for x in range(bx, bx + fill_w, 6):
                 pygame.draw.line(surf, BAR_FILL2, (x, by), (x, by + bar_h - 1))
 
-        label = "LOADING... %d%%" % int(self.progress * 100)
+        label = "LOADING... %d%%" % int(self.shown * 100)
         if self.done_loading:
             label = "READY!"
         text = self.game.font.render(label, False, BAR_EDGE)

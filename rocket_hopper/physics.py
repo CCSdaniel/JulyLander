@@ -129,8 +129,8 @@ class RocketSim:
         if self.out_of_fuel:
             return False
         self.engines_on = True
-        self.throttle = 1.0            # spec: first ignition at full throttle
         if not self.launched:
+            self.throttle = 1.0        # spec: first ignition at full throttle
             self.launched = True
             self.flight_time = 0.0
         return True

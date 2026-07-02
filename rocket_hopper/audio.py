@@ -51,20 +51,8 @@ def _noise(n):
     return np.random.uniform(-1.0, 1.0, n)
 
 
-def _lowpass(x, alpha):
-    """One pole lowpass, alpha in (0,1]; smaller = darker."""
-    y = np.empty_like(x)
-    acc = 0.0
-    for i in range(len(x)):
-        acc += alpha * (x[i] - acc)
-        y[i] = acc
-    return y
-
-
 def _lowpass_fast(x, alpha):
-    """Vectorised approximation of the one pole filter using lfilter-style
-    recursion via cumulative products is slow in pure numpy; use FFT brick
-    wall instead which is fine for sound effects."""
+    """Cheap FFT-based lowpass (alpha ~ normalized cutoff), fast in numpy."""
     n = len(x)
     spec = np.fft.rfft(x)
     freqs = np.fft.rfftfreq(n, 1.0 / SAMPLE_RATE)
