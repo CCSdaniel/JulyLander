@@ -45,6 +45,23 @@ with USB arcade buttons for the real cabinet experience.
 
 That's it. A 1280x720 window opens with the loading screen.
 
+## Running from Cursor IDE
+
+1. Open the project folder in Cursor.
+2. Open Cursor's terminal and install dependencies once:
+
+   ```bash
+   python -m pip install -r requirements.txt
+   ```
+
+3. Press **Run and Debug** (`Ctrl+Shift+D` / `Cmd+Shift+D`), choose
+   **Rocket Hopper**, and press the green play button.
+
+The repository includes `.vscode/launch.json`, so Cursor can run `main.py`
+with the correct working directory. A second debug profile,
+**Rocket Hopper - Headless Smoke Test**, runs the automated SDL dummy-driver
+smoke test and writes screenshots to `.tmp_screenshots`.
+
 ### Keyboard controls (always active)
 
 | Key         | Function |
