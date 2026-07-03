@@ -1,0 +1,57 @@
+{
+    "_comment": "Rocket Hopper - offline game configuration. Edit values and restart the game.",
+
+    "display": {
+        "window_width": 1280,
+        "window_height": 720,
+        "internal_width": 640,
+        "internal_height": 360,
+        "fullscreen": false,
+        "fps": 60,
+        "hud_width_fraction": 0.15,
+        "pixels_per_meter": 6.0
+    },
+
+    "rocket": {
+        "total_mass_kg": 1000.0,
+        "height_m": 5.0,
+        "diameter_m": 0.7,
+        "moment_of_inertia_kgm2": 2000.0,
+        "num_engines": 2,
+        "fuel_mass_kg": 60.0,
+        "oxidizer_mass_kg": 280.0,
+        "center_of_mass_fraction_from_bottom": 0.25,
+        "center_of_pressure_fraction_from_bottom": 0.5,
+        "max_thrust_per_engine_n": 7300.0,
+        "min_thrust_per_engine_n": 4550.0,
+        "tvc_max_deflection_deg": 7.0,
+        "tvc_max_rate_deg_s": 14.0,
+        "throttle_full_range_time_s": 1.5,
+        "propellant_flow_multiplier": 0.7,
+        "burn_time_at_min_thrust_s": 60.0,
+        "burn_time_at_max_thrust_s": 30.0
+    },
+
+    "environment": {
+        "gravity_m_s2": 9.8,
+        "wind_max_m_s": 20.0,
+        "wind_force_coeff_n_per_mps2": 1.1,
+        "air_drag_coeff": 1.6
+    },
+
+    "mission": {
+        "target_altitude_m": 100.0,
+        "max_landing_speed_m_s": 2.5,
+        "max_landing_horizontal_speed_m_s": 1.5,
+        "max_landing_tilt_deg": 5.0,
+        "launchpad_half_width_m": 4.0,
+        "grace_period_s": 1.0,
+        "round_restart_delay_s": 5.0
+    },
+
+    "audio": {
+        "master_volume": 0.8,
+        "music_volume": 0.55,
+        "sfx_volume": 0.9
+    }
+}
