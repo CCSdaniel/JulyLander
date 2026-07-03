@@ -20,15 +20,17 @@ with USB arcade buttons for the real cabinet experience.
 - Settings screen to assign USB arcade buttons / joystick to any game function:
   `Select, ESC, Up, Down, Left, Right, Fire, Abort` (saved to `config/controls.json`)
 - 4-layer parallax desert-at-sunset background: sandy ground with concrete
-  launchpad, flashing pad light, wind-reactive flag and cacti; far hills; distant
-  mountains; evening sky with wind-driven clouds
+  launchpad, flashing pad light, wind-reactive cloth flag and cacti; far hills;
+  distant mountains; evening sky with wind-driven clouds that darkens after the
+  rocket climbs above the target altitude
 - Real rigid-body physics: gravity, two gimbaled engines (torque from TVC),
   wind force at the center of pressure, mass reduction as propellant burns
 - Live HUD (right 15% of the screen): time from launch, altitude, fuel and
   oxidizer mass, wind, distance from pad, velocity, tilt, TVC and throttle —
   plus a rocket cross-section with 1 fuel tank, 3 oxidizer tanks and the two
   engines mirroring the actual gimbal angle and propellant levels
-- Epic pixel explosion with screen shake and flash when things go wrong
+- Fireball-style explosion with smoke, hot sparks, screen shake and flash when
+  things go wrong
 
 ## Running on Windows (development / testing)
 
@@ -48,7 +50,7 @@ That's it. A 1280x720 window opens with the loading screen.
 | Key         | Function |
 |-------------|----------|
 | Arrow Up/Down | Menu navigation / thrust up-down |
-| Arrow Left/Right | Engine gimbal (TVC) left/right |
+| Arrow Left/Right | Engine gimbal (TVC) left/right; released keys auto-center the engines |
 | Enter       | Select |
 | Esc         | Back / quit round to menu |
 | Space       | Fire (ignite / cut engines) |
@@ -64,8 +66,9 @@ want to assign to it. Bindings are stored in `config/controls.json`.
 
 1. Press **Fire** — the engines ignite at full throttle and the rocket lifts off.
 2. Climb to the dashed target line at 100 m — it turns **green** with a chime.
-3. Throttle with **Up/Down**, balance with **Left/Right** (the engines gimbal ±7°).
-   Watch the wind — it pushes and rotates the rocket, and it changes every round.
+3. Throttle with **Up/Down**, balance with **Left/Right** (the engines gimbal ±7°
+   and return to neutral at the same TVC rate when released). Watch the wind —
+   it pushes and rotates the rocket, and it changes every round.
 4. Descend and touch down **on the pad**, slower than 2.5 m/s and tilted less
    than 5°. Too fast → explosion. Too tilted → tip-over → explosion.
    Out of propellant → free fall → explosion.
@@ -75,8 +78,9 @@ want to assign to it. Bindings are stored in `config/controls.json`.
 
 All physics and gameplay parameters live in
 [`config/game_config.json`](config/game_config.json): rocket mass, thrust
-limits, TVC deflection and rate, propellant masses and burn times, target
-altitude, wind maximum, landing tolerances, display resolution, volumes, etc.
+limits, TVC deflection/rate, propellant masses, burn times and the propellant
+flow multiplier (currently 0.7), target altitude, wind maximum, landing
+tolerances, display resolution, volumes, etc.
 Edit the file and restart the game — nothing is configurable in-game except
 the button bindings.
 

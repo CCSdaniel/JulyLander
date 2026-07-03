@@ -63,10 +63,13 @@ class RocketSim:
         self.tvc_rate = math.radians(r.tvc_max_rate_deg_s)
         self.throttle_rate = 1.0 / r.throttle_full_range_time_s
 
-        # propellant flow: linear in throttle between the two spec points
+        # propellant flow: linear in throttle between the two spec points.
+        # A config multiplier allows play-tuning without changing the original
+        # documented burn-time numbers.
         prop_total = self.fuel0 + self.oxidizer0
-        self.flow_at_min = prop_total / r.burn_time_at_min_thrust_s   # kg/s (both engines)
-        self.flow_at_max = prop_total / r.burn_time_at_max_thrust_s
+        flow_mult = getattr(r, "propellant_flow_multiplier", 1.0)
+        self.flow_at_min = prop_total / r.burn_time_at_min_thrust_s * flow_mult
+        self.flow_at_max = prop_total / r.burn_time_at_max_thrust_s * flow_mult
 
         self.wind_coeff = env.wind_force_coeff_n_per_mps2
 
@@ -143,6 +146,14 @@ class RocketSim:
         if gimbal_dir:
             self.gimbal += gimbal_dir * self.tvc_rate * dt
             self.gimbal = max(-self.tvc_max, min(self.tvc_max, self.gimbal))
+        elif self.gimbal:
+            # Released left/right arrows command the TVC back to neutral at the
+            # same angular rate as pilot-commanded motion.
+            step = self.tvc_rate * dt
+            if abs(self.gimbal) <= step:
+                self.gimbal = 0.0
+            else:
+                self.gimbal -= math.copysign(step, self.gimbal)
         if throttle_dir:
             self.throttle += throttle_dir * self.throttle_rate * dt
             self.throttle = max(0.0, min(1.0, self.throttle))

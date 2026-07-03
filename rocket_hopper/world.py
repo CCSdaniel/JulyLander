@@ -276,13 +276,14 @@ class World:
         return int(self.view_h / 2 + (self.cam_y * factor) * self.ppm)
 
     # -- drawing --------------------------------------------------------------
-    def draw_background(self, surf, wind_speed):
+    def draw_background(self, surf, wind_speed, rocket_altitude=0.0):
         # 4. sky (slight vertical parallax)
         sky_off = int(min(38, self.cam_y * PARALLAX_SKY * self.ppm))
         surf.blit(self.sky, (0, 0), pygame.Rect(0, 40 - sky_off, self.view_w, self.view_h))
         cloud_oy = int(self.cam_y * PARALLAX_SKY * self.ppm * 0.6)
         for c in self.clouds:
             c.draw(surf, 0, cloud_oy - 6)
+        self._draw_altitude_darkening(surf, rocket_altitude)
 
         # 3. very far mountains
         self._draw_strip(surf, self.mountains, PARALLAX_MOUNTAINS)
@@ -290,6 +291,23 @@ class World:
         self._draw_strip(surf, self.hills, PARALLAX_HILLS)
         # 1. ground
         self._draw_ground(surf, wind_speed)
+
+    def _draw_altitude_darkening(self, surf, rocket_altitude):
+        """Fade the upper atmosphere toward night once the mission target is crossed."""
+        target = self.cfg.mission.target_altitude_m
+        if rocket_altitude <= target:
+            return
+        darkness = min(1.0, (rocket_altitude - target) / (target * 2.2))
+        if darkness <= 0.0:
+            return
+        overlay = pygame.Surface((self.view_w, self.view_h), pygame.SRCALPHA)
+        for y in range(self.view_h):
+            # Stronger at the top, softer near the horizon.
+            vertical = 1.0 - y / max(1, self.view_h - 1)
+            alpha = int((24 + 118 * vertical) * darkness)
+            color = (4, 7, 24, alpha)
+            pygame.draw.line(overlay, color, (0, y), (self.view_w, y))
+        surf.blit(overlay, (0, 0))
 
     def _draw_strip(self, surf, strip, factor):
         base_y = self.ground_y(factor)
@@ -355,29 +373,47 @@ class World:
         cx, _ = self.to_screen(-self.cfg.mission.launchpad_half_width_m - 2.0, 0)
         pole_top = gy - 26
         pygame.draw.line(surf, FLAG_POLE, (cx, gy), (cx, pole_top), 1)
-        # flag cloth: segments waving with wind speed & direction
+        # Flag cloth: a small mass-spring-looking strip.  The leading edge is
+        # pinned to the pole; folds travel downwind, sag under low wind, and the
+        # trailing edge curls instead of moving as one sinusoidal ribbon.
         strength = max(-1.0, min(1.0, wind_speed / self.cfg.environment.wind_max_m_s))
         direction = 1 if wind_speed >= 0 else -1
-        length = 3 + int(10 * min(1.0, abs(strength) + 0.15))
-        pts_top = []
-        pts_bot = []
-        for i in range(length + 1):
-            k = i / max(1, length)
-            wave = math.sin(self.time * (4 + 8 * abs(strength)) - i * 0.9) * (1.5 + 2.5 * abs(strength)) * k
-            droop = (1.0 - abs(strength)) * 4.0 * k
-            x = cx + direction * i
-            pts_top.append((x, pole_top + wave + droop))
-            pts_bot.append((x, pole_top + 5 + wave * 0.9 + droop + k * 1.5))
-        for i in range(length):
-            poly = [pts_top[i], pts_top[i + 1], pts_bot[i + 1], pts_bot[i]]
-            color = FLAG_CLOTH if i % 3 else (210, 214, 236)
-            pygame.draw.polygon(surf, color, poly)
-        # emblem stripe
-        mid = length // 2
-        if mid > 0:
-            pygame.draw.line(surf, FLAG_EMBLEM,
-                             (pts_top[mid][0], (pts_top[mid][1] + pts_bot[mid][1]) / 2),
-                             (pts_top[mid + 1][0], (pts_top[mid + 1][1] + pts_bot[mid + 1][1]) / 2), 2)
+        wind_abs = abs(strength)
+        span = 6 + int(10 * min(1.0, wind_abs + 0.25))
+        height = 7
+        phase = self.time * (2.6 + 7.2 * wind_abs)
+        pts_top = [(cx, pole_top)]
+        pts_mid = [(cx, pole_top + height * 0.5)]
+        pts_bot = [(cx, pole_top + height)]
+
+        for i in range(1, span + 1):
+            k = i / span
+            # travelling folds with a weak second harmonic and a gust term
+            fold = math.sin(phase - i * (1.05 + 0.35 * wind_abs))
+            fold += 0.45 * math.sin(phase * 0.62 - i * 1.9 + 1.4)
+            gust = 0.45 + 0.55 * math.sin(self.time * 1.1 + i * 0.37) ** 2
+            amp = (0.4 + 2.5 * wind_abs) * k * gust
+            sag = (1.0 - wind_abs) * 4.5 * (k ** 1.5)
+            curl = (1.0 - wind_abs) * math.sin(k * math.pi) * 2.0
+            x = cx + direction * (i - curl)
+            mid_y = pole_top + height * 0.5 + fold * amp + sag
+            edge_twist = (0.35 + 0.8 * k) * math.sin(phase * 1.3 - i * 1.45)
+            pts_mid.append((x, mid_y))
+            pts_top.append((x, mid_y - height * 0.5 + edge_twist))
+            pts_bot.append((x, mid_y + height * 0.5 - edge_twist * 0.6 + k * 0.7))
+
+        for i in range(span):
+            fold_lit = math.sin(phase - (i + 0.5) * 1.15)
+            shade = 18 if fold_lit > 0 else -22
+            color = tuple(max(0, min(255, c + shade)) for c in FLAG_CLOTH)
+            pygame.draw.polygon(surf, color, [pts_top[i], pts_top[i + 1], pts_mid[i + 1], pts_mid[i]])
+            pygame.draw.polygon(surf, tuple(max(0, c - 26) for c in color),
+                                [pts_mid[i], pts_mid[i + 1], pts_bot[i + 1], pts_bot[i]])
+
+        stripe = max(2, span // 3)
+        pygame.draw.line(surf, FLAG_EMBLEM, pts_mid[stripe], pts_mid[min(span, stripe + 3)], 2)
+        pygame.draw.line(surf, FLAG_EMBLEM, pts_mid[max(1, span - stripe - 2)],
+                         pts_mid[max(1, span - stripe + 1)], 1)
 
     @staticmethod
     def _draw_bush(surf, sx, gy, kind):

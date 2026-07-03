@@ -20,15 +20,16 @@ TEXT_DIM = (200, 196, 226)
 
 
 class Particle:
-    __slots__ = ("x", "y", "vx", "vy", "life", "t", "color", "size")
+    __slots__ = ("x", "y", "vx", "vy", "life", "t", "color", "size", "kind")
 
-    def __init__(self, x, y, vx, vy, life, color, size):
+    def __init__(self, x, y, vx, vy, life, color, size, kind="spark"):
         self.x, self.y = x, y
         self.vx, self.vy = vx, vy
         self.life = life
         self.t = 0.0
         self.color = color
         self.size = size
+        self.kind = kind
 
 
 class GameplayScene:
@@ -195,18 +196,40 @@ class GameplayScene:
         self.phase = "boom"
         self.result = (text, False)
         self.restart_timer = self.game.cfg.mission.round_restart_delay_s + 1.0
-        self.flash = 1.0
-        self.shake = 6.0
+        self.flash = 0.85
+        self.shake = 8.0
         cx, cy = sim.x, max(0.3, sim.altitude + 1.0)
         rng = random.Random()
-        for _ in range(90):
+        # Core fireball: dense overlapping blobs that expand and cool.
+        for _ in range(76):
             ang = rng.uniform(0, math.tau)
-            spd = rng.uniform(2.0, 22.0)
-            color = rng.choice([(255, 200, 60), (255, 140, 30), (255, 90, 20),
-                                (120, 120, 130), (250, 240, 200), (70, 60, 60)])
+            spd = rng.uniform(0.8, 10.5)
+            color = rng.choice([(255, 236, 154), (255, 190, 68),
+                                (255, 120, 34), (210, 58, 18)])
             self.particles.append(Particle(
-                cx, cy, math.cos(ang) * spd, abs(math.sin(ang)) * spd * rng.uniform(0.4, 1.2),
-                rng.uniform(0.6, 2.4), color, rng.choice((1, 1, 2, 2, 3))))
+                cx + rng.uniform(-0.5, 0.5), cy + rng.uniform(-0.3, 0.5),
+                math.cos(ang) * spd, abs(math.sin(ang)) * spd * 0.65 + rng.uniform(0, 2),
+                rng.uniform(0.65, 1.35), color, rng.uniform(8.0, 22.0), "fire"))
+
+        # Rolling smoke lifted by the hot plume and blown downwind.
+        for _ in range(52):
+            ang = rng.uniform(0, math.tau)
+            spd = rng.uniform(0.4, 5.0)
+            gray = rng.randrange(58, 112)
+            self.particles.append(Particle(
+                cx + rng.uniform(-0.8, 0.8), cy + rng.uniform(-0.2, 0.6),
+                math.cos(ang) * spd, abs(math.sin(ang)) * spd * 0.4 + rng.uniform(0.6, 2.8),
+                rng.uniform(1.5, 3.4), (gray, gray - 8, gray - 18),
+                rng.uniform(12.0, 30.0), "smoke"))
+
+        # Hot fragments and sparks.
+        for _ in range(40):
+            ang = rng.uniform(0, math.tau)
+            spd = rng.uniform(6.0, 28.0)
+            self.particles.append(Particle(
+                cx, cy, math.cos(ang) * spd, math.sin(ang) * spd * 0.75 + rng.uniform(1.5, 8.0),
+                rng.uniform(0.35, 1.4), rng.choice([(255, 236, 130), (255, 156, 42), (180, 70, 28)]),
+                rng.choice((1, 1, 2)), "spark"))
         # delayed failure jingle after the blast
         self._failure_jingle_timer = 1.2
 
@@ -216,8 +239,18 @@ class GameplayScene:
         for p in self.particles:
             p.t += dt
             if p.t < p.life:
-                p.vy -= g * dt * 0.6
-                p.x += (p.vx + self.wind.speed * 0.25) * dt
+                if p.kind == "smoke":
+                    p.vx *= max(0.0, 1.0 - dt * 0.7)
+                    p.vy += dt * 0.7
+                    wind_factor = 0.55
+                elif p.kind == "fire":
+                    p.vx *= max(0.0, 1.0 - dt * 1.8)
+                    p.vy -= g * dt * 0.15
+                    wind_factor = 0.28
+                else:
+                    p.vy -= g * dt * 0.9
+                    wind_factor = 0.18
+                p.x += (p.vx + self.wind.speed * wind_factor) * dt
                 p.y += p.vy * dt
                 if p.y < 0.05:
                     p.y = 0.05
@@ -234,7 +267,7 @@ class GameplayScene:
     def draw(self, surf):
         cfg = self.game.cfg
         pf = self.playfield
-        self.world.draw_background(pf, self.wind.speed)
+        self.world.draw_background(pf, self.wind.speed, self.sim.altitude)
         self.world.draw_target_line(pf, cfg.mission.target_altitude_m, self.reached_target)
         if self.rocket_visible:
             flicker = random.uniform(-0.5, 0.5)
@@ -243,7 +276,7 @@ class GameplayScene:
 
         if self.flash > 0:
             overlay = pygame.Surface(pf.get_size(), pygame.SRCALPHA)
-            overlay.fill((255, 240, 200, int(200 * self.flash)))
+            overlay.fill((255, 228, 178, int(90 * self.flash)))
             pf.blit(overlay, (0, 0))
 
         self._draw_messages(pf)
@@ -257,11 +290,28 @@ class GameplayScene:
         self.hud.draw(surf, self.sim, self.wind.speed, self.reached_target)
 
     def _draw_particles(self, pf):
-        for p in self.particles:
+        blobs = pygame.Surface(pf.get_size(), pygame.SRCALPHA)
+        # Smoke first, then flame, then sparks so the fireball stays visible.
+        ordered = sorted(self.particles, key=lambda p: {"smoke": 0, "fire": 1}.get(p.kind, 2))
+        for p in ordered:
             sx, sy = self.world.to_screen(p.x, p.y)
             fade = 1.0 - p.t / p.life
-            if fade > 0.15 or int(p.t * 20) % 2 == 0:
-                pygame.draw.rect(pf, p.color, (sx, sy, p.size, p.size))
+            if p.kind == "fire":
+                radius = int(p.size * (0.7 + 1.55 * p.t / p.life))
+                alpha = int(220 * max(0.0, fade))
+                pygame.draw.circle(blobs, (*p.color, alpha), (sx, sy), max(1, radius))
+                if fade > 0.45:
+                    pygame.draw.circle(blobs, (255, 245, 188, int(alpha * 0.45)),
+                                       (sx - 1, sy - 1), max(1, radius // 2))
+            elif p.kind == "smoke":
+                radius = int(p.size * (0.65 + 1.35 * p.t / p.life))
+                alpha = int(82 * max(0.0, fade))
+                pygame.draw.circle(blobs, (*p.color, alpha), (sx, sy), max(2, radius))
+            elif fade > 0.08:
+                ex = sx - int(p.vx * 0.08)
+                ey = sy + int(p.vy * 0.08)
+                pygame.draw.line(pf, p.color, (sx, sy), (ex, ey), p.size)
+        pf.blit(blobs, (0, 0))
 
     def _draw_messages(self, pf):
         game = self.game

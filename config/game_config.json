@@ -27,6 +27,7 @@
         "tvc_max_deflection_deg": 7.0,
         "tvc_max_rate_deg_s": 14.0,
         "throttle_full_range_time_s": 1.5,
+        "propellant_flow_multiplier": 0.7,
         "burn_time_at_min_thrust_s": 60.0,
         "burn_time_at_max_thrust_s": 30.0
     },
